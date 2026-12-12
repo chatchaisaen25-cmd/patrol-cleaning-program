@@ -500,13 +500,93 @@
     return res;
   }
 
-  async function pushRecordToCloud(record) {
+  const FALLBACK_SITE_PASSCODE = '22000';
+  const FALLBACK_ADMIN_PIN = '9999';
+  const FALLBACK_SUPERVISOR_PINS = {
+    'sup-01': '1001',
+    'sup-02': '1002',
+    'sup-03': '1003',
+    'sup-04': '1004',
+    'sup-05': '1005',
+    'sup-06': '1006',
+    'sup-07': '1007'
+  };
+
+  async function verifySitePasscode(passcode) {
+    const clean = String(passcode || '').trim();
+    const settings = await getSettings();
+    const url = normalizeGasUrl(settings.gasWebAppUrl);
+    if (!url) {
+      if (clean === FALLBACK_SITE_PASSCODE) return { ok: true, offline: true };
+      throw new Error('รหัสผ่านเข้าใช้งานไม่ถูกต้อง');
+    }
+    try {
+      return await gasPost(url, { action: 'verifySitePasscode', passcode: clean });
+    } catch (err) {
+      // กรณีไม่มีเน็ต หรือยังไม่ได้อัปเดต Code.gs v2 ให้รองรับรหัสเริ่มต้นอย่างปลอดภัย
+      if (err.message && err.message.indexOf('Unknown POST action') >= 0) {
+        if (clean === FALLBACK_SITE_PASSCODE) return { ok: true, legacyScript: true };
+        throw new Error('รหัสผ่านไม่ถูกต้อง (กรุณาอัปเดต Code.gs v2 ใน Apps Script ด้วย)');
+      }
+      if (err.message && err.message.indexOf('Failed to fetch') >= 0) {
+        if (clean === FALLBACK_SITE_PASSCODE) return { ok: true, offline: true };
+      }
+      throw err;
+    }
+  }
+
+  async function verifyRolePin(mode, staffId, pin) {
+    const cleanPin = String(pin || '').trim();
+    const settings = await getSettings();
+    const url = normalizeGasUrl(settings.gasWebAppUrl);
+    if (!url) {
+      return verifyRolePinLocal_(mode, staffId, cleanPin);
+    }
+    try {
+      return await gasPost(url, { action: 'verifyRolePin', mode: mode, staffId: staffId || '', pin: cleanPin });
+    } catch (err) {
+      if (err.message && (err.message.indexOf('Unknown POST action') >= 0 || err.message.indexOf('Failed to fetch') >= 0)) {
+        return verifyRolePinLocal_(mode, staffId, cleanPin);
+      }
+      throw err;
+    }
+  }
+
+  async function verifyRolePinLocal_(mode, staffId, pin) {
+    if (mode === 'admin') {
+      if (pin === FALLBACK_ADMIN_PIN) {
+        return { ok: true, role: 'admin', staffId: 'admin', name: 'ผู้ดูแลระบบ (Admin)', offline: true };
+      }
+      throw new Error('รหัส PIN ผู้ดูแลระบบ (Admin) ไม่ถูกต้อง');
+    }
+    const staffList = await getAll('staff');
+    const found = staffList.find(function (s) { return s.id === staffId; });
+    const expected = FALLBACK_SUPERVISOR_PINS[staffId] || '';
+    if (found && (pin === expected || pin === FALLBACK_ADMIN_PIN)) {
+      return { ok: true, role: pin === FALLBACK_ADMIN_PIN ? 'admin' : 'qa', staffId: found.id, name: found.name, offline: true };
+    }
+    throw new Error('รหัส PIN หัวหน้างานไม่ถูกต้อง');
+  }
+
+  async function updateSecurityCodes(sitePasscode, adminPin, auth) {
+    const settings = await getSettings();
+    const url = normalizeGasUrl(settings.gasWebAppUrl);
+    if (!url) throw new Error('กรุณาเชื่อมต่อ Google Sheets ก่อนเปลี่ยนรหัสผ่านกลาง');
+    return gasPost(url, {
+      action: 'updateSecurityCodes',
+      sitePasscode: sitePasscode,
+      adminPin: adminPin,
+      auth: auth || null
+    });
+  }
+
+  async function pushRecordToCloud(record, auth) {
     const settings = await getSettings();
     const url = normalizeGasUrl(settings.gasWebAppUrl);
     if (!url) return { synced: false, offline: true, record: record };
 
     try {
-      const res = await gasPost(url, { action: 'saveRecord', record: record });
+      const res = await gasPost(url, { action: 'saveRecord', record: record, auth: auth || null });
       const syncedRec = Object.assign({}, res.record || record, { pendingSync: false });
       await putItem('records', syncedRec);
       return { synced: true, record: syncedRec };
@@ -517,41 +597,41 @@
     }
   }
 
-  async function deleteRecordFromCloud(id) {
+  async function deleteRecordFromCloud(id, auth) {
     const settings = await getSettings();
     const url = normalizeGasUrl(settings.gasWebAppUrl);
     if (!url) return false;
-    await gasPost(url, { action: 'deleteRecord', id: id });
+    await gasPost(url, { action: 'deleteRecord', id: id, auth: auth || null });
     return true;
   }
 
-  async function clearRecordsFromCloud() {
+  async function clearRecordsFromCloud(auth) {
     const settings = await getSettings();
     const url = normalizeGasUrl(settings.gasWebAppUrl);
     if (!url) return false;
-    await gasPost(url, { action: 'clearRecords' });
+    await gasPost(url, { action: 'clearRecords', auth: auth || null });
     return true;
   }
 
-  async function pushZonesToCloud() {
+  async function pushZonesToCloud(auth) {
     const settings = await getSettings();
     const url = normalizeGasUrl(settings.gasWebAppUrl);
     if (!url) return false;
     const zones = await getAll('zones');
-    await gasPost(url, { action: 'saveZones', zones: zones });
+    await gasPost(url, { action: 'saveZones', zones: zones, auth: auth || null });
     return true;
   }
 
-  async function pushStaffToCloud() {
+  async function pushStaffToCloud(auth) {
     const settings = await getSettings();
     const url = normalizeGasUrl(settings.gasWebAppUrl);
     if (!url) return false;
     const staff = await getAll('staff');
-    await gasPost(url, { action: 'saveStaff', staff: staff });
+    await gasPost(url, { action: 'saveStaff', staff: staff, auth: auth || null });
     return true;
   }
 
-  async function pushSettingsToCloud(val) {
+  async function pushSettingsToCloud(val, auth) {
     const url = normalizeGasUrl(val.gasWebAppUrl);
     if (!url) return false;
     await gasPost(url, {
@@ -560,12 +640,13 @@
         plantName: val.plantName,
         docCode: val.docCode,
         docRev: val.docRev
-      }
+      },
+      auth: auth || null
     });
     return true;
   }
 
-  async function syncPendingRecords() {
+  async function syncPendingRecords(auth) {
     const settings = await getSettings();
     const url = normalizeGasUrl(settings.gasWebAppUrl);
     if (!url) return { pushed: 0, failed: 0 };
@@ -575,7 +656,7 @@
     let pushed = 0;
     let failed = 0;
     for (const rec of pending) {
-      const res = await pushRecordToCloud(rec);
+      const res = await pushRecordToCloud(rec, auth);
       if (res.synced) pushed++;
       else failed++;
     }
@@ -585,6 +666,9 @@
   App.Cloud = {
     connectAndSync: connectAndSync,
     pullAllFromCloud: pullAllFromCloud,
+    verifySitePasscode: verifySitePasscode,
+    verifyRolePin: verifyRolePin,
+    updateSecurityCodes: updateSecurityCodes,
     pushRecordToCloud: pushRecordToCloud,
     deleteRecordFromCloud: deleteRecordFromCloud,
     clearRecordsFromCloud: clearRecordsFromCloud,

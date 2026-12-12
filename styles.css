@@ -214,6 +214,84 @@ p { margin: 0; }
   flex-wrap: wrap;
 }
 
+/* Site Passcode Gate & Role Pills */
+.auth-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  background: linear-gradient(135deg, #0b4f4a 0%, #0f766e 55%, #134e4a 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.auth-gate[hidden] { display: none; }
+
+.auth-gate-card {
+  width: 100%;
+  max-width: 410px;
+  background: #ffffff;
+  color: var(--text);
+  border-radius: 16px;
+  padding: 28px 24px;
+  box-shadow: 0 24px 60px rgba(2, 6, 23, 0.35);
+  text-align: center;
+}
+
+.auth-gate-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  margin: 0 auto 12px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  border: 1px solid var(--primary-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.auth-gate-icon svg { width: 30px; height: 30px; }
+
+.auth-gate-desc {
+  margin: 10px 0 16px;
+  font-size: 0.9rem;
+  color: #334155;
+}
+
+.auth-gate-form {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.auth-error {
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-border);
+  color: var(--danger);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.cloud-pill.role-qa {
+  background: rgba(234, 179, 8, 0.25);
+  border-color: rgba(253, 224, 71, 0.65);
+}
+.cloud-pill.role-admin {
+  background: rgba(99, 102, 241, 0.35);
+  border-color: rgba(199, 210, 254, 0.7);
+}
+
+.locked-panel {
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 8px;
+  padding: 18px 14px;
+  text-align: center;
+  background: #ffffff;
+}
+
 .main-nav {
   max-width: 1240px;
   margin: 0 auto;

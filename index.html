@@ -10,6 +10,34 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <!-- ==================== SITE PASSCODE GATE OVERLAY ==================== -->
+  <div id="siteAuthGate" class="auth-gate no-print" hidden>
+    <div class="auth-gate-card">
+      <div class="auth-gate-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="m9 12 2 2 4-4"/>
+        </svg>
+      </div>
+      <h2>Patrol Cleaning Program</h2>
+      <p class="muted small">อาคารผลิตน้ำตาลรีไฟน์ • มาตรฐาน GHP &amp; FSSC 22000</p>
+      <p class="auth-gate-desc">กรุณากรอกรหัสผ่านเข้าใช้งานระบบภายในอาคารผลิต</p>
+      <form id="sitePasscodeForm" class="auth-gate-form">
+        <div class="form-group">
+          <label for="sitePasscodeInput">รหัสผ่านเข้าใช้งาน (Plant Passcode)</label>
+          <input type="password" id="sitePasscodeInput" inputmode="numeric" autocomplete="current-password" placeholder="กรอกรหัสผ่านเข้าใช้งาน..." required />
+        </div>
+        <label class="toggle-inline">
+          <input type="checkbox" id="rememberSiteAccess" checked />
+          <span>จำการเข้าสู่ระบบบนเครื่องนี้</span>
+        </label>
+        <div id="sitePasscodeError" class="auth-error" hidden></div>
+        <button type="submit" class="btn btn-primary btn-lg" id="btnUnlockSite" style="width:100%;">เข้าสู่ระบบ</button>
+      </form>
+      <p class="small muted" style="margin-top:12px;">ติดต่อหัวหน้างานหรือผู้ดูแลระบบหากไม่ทราบรหัสผ่านเข้าใช้งาน</p>
+    </div>
+  </div>
+
   <!-- Top Header -->
   <header class="app-header no-print">
     <div class="header-inner">
@@ -27,6 +55,10 @@
       </div>
 
       <div class="header-actions" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="cloud-pill role-operator" id="btnRoleSwitch" title="คลิกเพื่อปลดล็อกสิทธิ์หัวหน้างาน / ผู้ดูแลระบบ (Admin)">
+          <svg class="icon" style="width:15px;height:15px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span id="roleStatusText">สิทธิ์: พนักงาน</span>
+        </button>
         <button type="button" class="cloud-pill cloud-offline" id="btnCloudStatus" title="คลิกเพื่อตั้งค่าการเชื่อมต่อ Google Sheets">
           <span class="cloud-dot"></span>
           <span id="cloudStatusText">โหมดเครื่อง (Offline)</span>
@@ -60,6 +92,7 @@
       <button type="button" class="nav-tab" data-tab="settings" role="tab" aria-selected="false">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span>จัดการโซน &amp; ตั้งค่า</span>
+        <span id="settingsLockIcon" title="เฉพาะผู้ดูแลระบบ (Admin)">&#128274;</span>
       </button>
     </nav>
   </header>
@@ -154,7 +187,7 @@
           </div>
 
           <div class="form-group">
-            <label for="zoneSelect">เลือกโซนพื้นที่ทำความสะอาด (Z01–Z19) <span class="req">*</span></label>
+            <label for="zoneSelect">เลือกโซนพื้นที่ทำความสะอาด (<span id="zoneCountLabel">19 โซน</span>) <span class="req">*</span></label>
             <select id="zoneSelect" required>
               <option value="">-- กรุณาเลือกโซนทำความสะอาด --</option>
             </select>
@@ -342,22 +375,31 @@
                 <strong>การตรวจรับรอง (หัวหน้างาน)</strong>
                 <button type="button" class="btn-link" id="btnClearQaSig">ล้างลายเซ็น</button>
               </div>
-              <div class="form-grid-compact">
-                <div class="form-group">
-                  <label for="qaStatusSelect">สถานะการตรวจรับรอง</label>
-                  <select id="qaStatusSelect">
-                    <option value="pending">-- เลือกสถานะการตรวจรับรอง --</option>
-                    <option value="approved">ผ่านการตรวจรับรอง</option>
-                    <option value="rejected">ไม่ผ่าน ต้องแก้ไข</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label for="qaInspectorSelect">ผู้ตรวจรับรอง (หัวหน้างาน)</label>
-                  <select id="qaInspectorSelect"></select>
-                </div>
+              <!-- Shown when logged in as regular Operator -->
+              <div id="formQaLockedBox" class="locked-panel">
+                <p class="small"><strong>ส่วนนี้สงวนสิทธิ์เฉพาะหัวหน้างาน / ผู้ดูแลระบบ</strong></p>
+                <p class="small muted">พนักงานสามารถกดบันทึกข้อมูลได้เลย สถานะจะถูกตั้งเป็น "รอตรวจรับรอง" เพื่อให้หัวหน้างานมาตรวจภายหลัง</p>
+                <button type="button" class="btn btn-outline btn-sm mt-sm" id="btnUnlockQaInForm">&#128275; ปลดล็อกสิทธิ์หัวหน้างานด้วย PIN</button>
               </div>
-              <canvas id="qaSigCanvas" class="sig-canvas" width="420" height="140"></canvas>
-              <p class="sig-hint">เซ็นรับรองเมื่อตรวจพื้นที่จริงเรียบร้อย (เว้นว่างไว้ได้หากรอหัวหน้างานตรวจภายหลัง)</p>
+              <!-- Shown when Supervisor (QA) or Admin is unlocked -->
+              <div id="formQaUnlockedBox" hidden>
+                <div class="form-grid-compact">
+                  <div class="form-group">
+                    <label for="qaStatusSelect">สถานะการตรวจรับรอง</label>
+                    <select id="qaStatusSelect">
+                      <option value="pending">-- เลือกสถานะการตรวจรับรอง --</option>
+                      <option value="approved">ผ่านการตรวจรับรอง</option>
+                      <option value="rejected">ไม่ผ่าน ต้องแก้ไข</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="qaInspectorSelect">ผู้ตรวจรับรอง (หัวหน้างาน)</label>
+                    <select id="qaInspectorSelect"></select>
+                  </div>
+                </div>
+                <canvas id="qaSigCanvas" class="sig-canvas" width="420" height="140"></canvas>
+                <p class="sig-hint">เซ็นรับรองเมื่อตรวจพื้นที่จริงเรียบร้อย (เว้นว่างไว้ได้หากรอหัวหน้างานตรวจภายหลัง)</p>
+              </div>
             </div>
           </div>
 
@@ -591,6 +633,22 @@
           </div>
         </div>
 
+        <!-- Security & Access Control Settings (Admin Only) -->
+        <div class="card full-span" style="border-top: 4px solid #4338ca;">
+          <div class="card-header-simple">
+            <div>
+              <h3>ตั้งค่ารหัสผ่านและสิทธิ์เข้าถึงระบบ (Access Control)</h3>
+              <span class="muted small">เปลี่ยนรหัสผ่านเข้าเว็บและ PIN ผู้ดูแลระบบได้ที่นี่ ส่วน PIN รายบุคคลของหัวหน้างาน 7 ท่านสามารถแก้ไขได้โดยตรงในชีต <code>Staff</code> คอลัมน์ <code>PIN</code> บน Google Sheet</span>
+            </div>
+          </div>
+          <form id="securityCodesForm" class="inline-form">
+            <input type="text" id="newSitePasscode" placeholder="รหัสผ่านเข้าเว็บใหม่ (เว้นว่างหากไม่เปลี่ยน)" />
+            <input type="text" id="newAdminPin" placeholder="PIN ผู้ดูแลระบบใหม่ (เว้นว่างหากไม่เปลี่ยน)" />
+            <button type="submit" class="btn btn-primary btn-sm">บันทึกรหัสผ่านใหม่ลง Sheet</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnLockAppNow">ล็อกหน้าจอทันที</button>
+          </form>
+        </div>
+
         <!-- Zone Management -->
         <div class="card full-span">
           <div class="card-header-simple">
@@ -614,14 +672,15 @@
               <span class="muted small">เพิ่ม/ลบรายชื่อเพื่อให้เลือกในแบบฟอร์มได้ง่ายๆ</span>
             </div>
           </div>
-          <form id="addStaffForm" class="inline-form">
+          <form id="addStaffForm" class="inline-form" style="grid-template-columns: 1.2fr 0.8fr 0.9fr 0.7fr auto;">
             <input type="text" id="newStaffName" placeholder="ชื่อ-นามสกุล (เช่น นายสมชาย ใจดี)" required />
-            <input type="text" id="newStaffCode" placeholder="รหัส/แผนก (เช่น PD-01)" />
+            <input type="text" id="newStaffCode" placeholder="ตำแหน่ง / รหัส" />
             <select id="newStaffRole">
               <option value="operator">ผู้บันทึก (Operator)</option>
               <option value="qa">ผู้ตรวจรับรอง (หัวหน้างาน)</option>
-              <option value="both">ทั้งผู้บันทึกและผู้ตรวจรับรอง</option>
+              <option value="admin">ผู้ดูแลระบบ (Admin)</option>
             </select>
+            <input type="text" id="newStaffPin" placeholder="PIN (หัวหน้างาน)" />
             <button type="submit" class="btn btn-primary btn-sm">เพิ่มรายชื่อ</button>
           </form>
           <div id="staffManagementList" class="staff-list"></div>
@@ -777,6 +836,45 @@
           </p>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Role PIN Unlock Modal (Supervisor / Admin) -->
+  <div id="rolePinModal" class="modal-backdrop no-print" hidden>
+    <div class="modal modal-md" role="dialog" aria-modal="true" aria-labelledby="rolePinTitle">
+      <div class="modal-header">
+        <h3 id="rolePinTitle">สลับสิทธิ์ / ปลดล็อกด้วยรหัส PIN</h3>
+        <button type="button" class="modal-close" data-close-modal="rolePinModal">&times;</button>
+      </div>
+      <form id="rolePinForm" class="modal-body">
+        <div class="segmented" id="pinModeTabs" style="width:100%;">
+          <button type="button" class="seg-btn active" data-pin-mode="qa" style="flex:1;">หัวหน้างาน (ตรวจรับรอง)</button>
+          <button type="button" class="seg-btn" data-pin-mode="admin" style="flex:1;">ผู้ดูแลระบบ (Admin)</button>
+        </div>
+
+        <div id="pinSupervisorField" class="form-group">
+          <label for="pinSupervisorSelect">เลือกชื่อหัวหน้างาน</label>
+          <select id="pinSupervisorSelect"></select>
+        </div>
+
+        <div class="form-group">
+          <label for="rolePinInput" id="rolePinLabel">รหัส PIN ประจำตัวหัวหน้างาน</label>
+          <input type="password" id="rolePinInput" inputmode="numeric" autocomplete="off" placeholder="กรอกรหัส PIN 4–6 หลัก..." required />
+        </div>
+
+        <div id="rolePinError" class="auth-error" hidden></div>
+
+        <div class="modal-footer" style="justify-content:space-between; flex-wrap:wrap;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-sm" id="btnRevertToOperator" hidden>กลับเป็นสิทธิ์พนักงาน</button>
+            <button type="button" class="btn btn-danger-outline btn-sm" id="btnLogoutSite">ล็อกหน้าจอออก</button>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn btn-outline" data-close-modal="rolePinModal">ยกเลิก</button>
+            <button type="submit" class="btn btn-primary" id="btnVerifyPinSubmit">ยืนยันรหัส PIN</button>
+          </div>
+        </div>
+      </form>
     </div>
   </div>
 

@@ -30,8 +30,147 @@
     reportMode: 'weekly', // 'weekly' | 'monthly' | 'custom' | 'all'
     periodAnchor: new Date(),
     customStart: '',
-    customEnd: ''
+    customEnd: '',
+
+    // Access control state (Operator / QA Supervisor / Admin)
+    auth: {
+      siteUnlocked: false,
+      role: 'operator', // 'operator' | 'qa' | 'admin'
+      staffId: '',
+      name: '',
+      pin: ''
+    },
+    pinModalMode: 'qa',
+    pendingAuthCallback: null
   };
+
+  function isAdmin() {
+    return state.auth.role === 'admin';
+  }
+
+  function isQaOrAdmin() {
+    return state.auth.role === 'qa' || state.auth.role === 'admin';
+  }
+
+  function getAuthPayload() {
+    if (!state.auth.pin) return null;
+    return {
+      role: state.auth.role,
+      staffId: state.auth.staffId,
+      name: state.auth.name,
+      pin: state.auth.pin
+    };
+  }
+
+  function checkSiteGate() {
+    let unlocked = false;
+    try {
+      unlocked = localStorage.getItem('patrol_site_unlocked') === '1' ||
+        sessionStorage.getItem('patrol_site_unlocked') === '1';
+    } catch (_) {}
+    state.auth.siteUnlocked = unlocked;
+    const gate = $('siteAuthGate');
+    if (gate) {
+      gate.hidden = unlocked;
+      if (!unlocked) {
+        setTimeout(function () {
+          if ($('sitePasscodeInput')) $('sitePasscodeInput').focus();
+        }, 120);
+      }
+    }
+  }
+
+  function lockSiteGate() {
+    try {
+      localStorage.removeItem('patrol_site_unlocked');
+      sessionStorage.removeItem('patrol_site_unlocked');
+    } catch (_) {}
+    state.auth = { siteUnlocked: false, role: 'operator', staffId: '', name: '', pin: '' };
+    closeModal('rolePinModal');
+    renderRoleAccessUI();
+    if (state.activeTab === 'settings') switchTab('form', true);
+    if ($('sitePasscodeInput')) $('sitePasscodeInput').value = '';
+    if ($('sitePasscodeError')) $('sitePasscodeError').hidden = true;
+    if ($('siteAuthGate')) $('siteAuthGate').hidden = false;
+    U.showToast('ล็อกหน้าจอเรียบร้อยแล้ว', 'success');
+  }
+
+  function openRolePinModal(defaultMode, onSuccessCallback) {
+    state.pinModalMode = defaultMode === 'admin' ? 'admin' : 'qa';
+    state.pendingAuthCallback = typeof onSuccessCallback === 'function' ? onSuccessCallback : null;
+
+    // Populate supervisor dropdown
+    const supSel = $('pinSupervisorSelect');
+    const qaList = state.staff.filter(function (s) { return s.role === 'qa' || s.role === 'both' || s.role === 'admin'; });
+    supSel.innerHTML = '<option value="">-- เลือกชื่อหัวหน้างาน --</option>' + qaList.map(function (s) {
+      return '<option value="' + U.escapeHtml(s.id) + '">' + U.escapeHtml(s.name) + '</option>';
+    }).join('');
+    if (state.auth.role === 'qa' && state.auth.staffId) {
+      supSel.value = state.auth.staffId;
+    }
+
+    syncPinModalModeUI();
+    $('rolePinInput').value = '';
+    $('rolePinError').hidden = true;
+    $('btnRevertToOperator').hidden = (state.auth.role === 'operator');
+    openModal('rolePinModal');
+    setTimeout(function () { $('rolePinInput').focus(); }, 100);
+  }
+
+  function syncPinModalModeUI() {
+    const isAdm = state.pinModalMode === 'admin';
+    document.querySelectorAll('#pinModeTabs .seg-btn').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.pinMode === state.pinModalMode);
+    });
+    $('pinSupervisorField').hidden = isAdm;
+    $('rolePinLabel').textContent = isAdm ? 'รหัส PIN ผู้ดูแลระบบ (Admin)' : 'รหัส PIN ประจำตัวหัวหน้างาน';
+  }
+
+  function renderRoleAccessUI() {
+    const pill = $('btnRoleSwitch');
+    const txt = $('roleStatusText');
+    const lockIcon = $('settingsLockIcon');
+
+    if (pill && txt) {
+      pill.classList.remove('role-operator', 'role-qa', 'role-admin');
+      if (state.auth.role === 'admin') {
+        pill.classList.add('role-admin');
+        txt.textContent = 'สิทธิ์: ผู้ดูแลระบบ (Admin)';
+      } else if (state.auth.role === 'qa') {
+        pill.classList.add('role-qa');
+        txt.textContent = 'หัวหน้างาน: ' + (state.auth.name || 'QA');
+      } else {
+        pill.classList.add('role-operator');
+        txt.textContent = 'สิทธิ์: พนักงาน';
+      }
+    }
+    if (lockIcon) lockIcon.hidden = isAdmin();
+
+    // Form Step 5 Supervisor section lock/unlock
+    const lockedBox = $('formQaLockedBox');
+    const unlockedBox = $('formQaUnlockedBox');
+    const clearQaBtn = $('btnClearQaSig');
+    if (lockedBox && unlockedBox) {
+      const canQa = isQaOrAdmin();
+      lockedBox.hidden = canQa;
+      unlockedBox.hidden = !canQa;
+      if (clearQaBtn) clearQaBtn.hidden = !canQa;
+
+      const qaSel = $('qaInspectorSelect');
+      if (qaSel) {
+        if (state.auth.role === 'qa' && state.auth.staffId) {
+          qaSel.value = state.auth.staffId;
+          qaSel.disabled = true;
+        } else {
+          qaSel.disabled = false;
+        }
+      }
+    }
+
+    // Hide quick add staff & manage zone buttons from non-admins (or let them prompt)
+    if ($('btnQuickAddStaff')) $('btnQuickAddStaff').hidden = !isAdmin();
+    if ($('btnGoManageZones')) $('btnGoManageZones').hidden = !isAdmin();
+  }
 
   function $(id) {
     return document.getElementById(id);
@@ -56,6 +195,7 @@
 
       initSignaturePads();
       bindEvents();
+      checkSiteGate();
       resetFormToDefault();
       initDashboardDefaults();
       renderAll();
@@ -116,6 +256,7 @@
     renderHeaderSettings();
     renderCloudStatusUI();
     renderStaffDropdowns();
+    renderRoleAccessUI();
     renderZoneCards();
     renderChecklistUI();
     renderFilterDropdowns();
@@ -210,7 +351,13 @@
   }
 
   /* ==================== TAB NAVIGATION ==================== */
-  function switchTab(tabName) {
+  function switchTab(tabName, bypassAuth) {
+    if (tabName === 'settings' && !bypassAuth && !isAdmin()) {
+      openRolePinModal('admin', function () {
+        switchTab('settings', true);
+      });
+      return;
+    }
     state.activeTab = tabName;
     document.querySelectorAll('.nav-tab').forEach(function (btn) {
       const isActive = btn.dataset.tab === tabName;
@@ -221,7 +368,10 @@
       panel.classList.toggle('active', panel.id === 'tab-' + tabName);
     });
 
-    if (tabName === 'dashboard') {
+    if (tabName === 'form') {
+      renderZoneCards();
+      renderStaffDropdowns();
+    } else if (tabName === 'dashboard') {
       renderDashboard();
     } else if (tabName === 'records') {
       renderRecordsList();
@@ -292,8 +442,12 @@
     const sel = $('zoneSelect');
     if (!sel) return;
     const activeZones = state.zones.filter(function (z) { return z.active !== false; });
+    const countLbl = $('zoneCountLabel');
+    if (countLbl) {
+      countLbl.textContent = activeZones.length + ' โซน';
+    }
 
-    let html = '<option value="">-- กรุณาเลือกโซนทำความสะอาด --</option>';
+    let html = '<option value="">-- กรุณาเลือกโซนทำความสะอาด (' + activeZones.length + ' โซน) --</option>';
     activeZones.forEach(function (z) {
       html += '<option value="' + U.escapeHtml(z.id) + '">' + U.escapeHtml(z.code + ' - ' + z.name) + '</option>';
     });
@@ -673,9 +827,17 @@
 
     const staffObj = state.staff.find(function (s) { return s.id === recorderId; });
     const zoneObj = state.zones.find(function (z) { return z.id === zoneId; });
-    const qaStatus = $('qaStatusSelect').value;
-    const qaInspectorId = $('qaInspectorSelect').value;
+    const canApprove = isQaOrAdmin();
+    const qaStatus = canApprove ? $('qaStatusSelect').value : 'pending';
+    const qaInspectorId = canApprove
+      ? (state.auth.role === 'qa' ? state.auth.staffId : $('qaInspectorSelect').value)
+      : '';
     const qaObj = state.staff.find(function (s) { return s.id === qaInspectorId; });
+
+    if (canApprove && qaStatus !== 'pending' && !qaInspectorId) {
+      U.showToast('กรุณาเลือกชื่อผู้ตรวจรับรอง (หัวหน้างาน)', 'warn');
+      return;
+    }
 
     const existing = state.editingId ? state.records.find(function (r) { return r.id === state.editingId; }) : null;
     const nowIso = new Date().toISOString();
@@ -707,7 +869,7 @@
       qaStatus: qaStatus,
       qaInspectorId: qaInspectorId,
       qaInspectorName: qaObj ? qaObj.name : '',
-      qaSignature: state.qaPad ? state.qaPad.toDataURL() : '',
+      qaSignature: (canApprove && state.qaPad) ? state.qaPad.toDataURL() : '',
       qaVerifiedAt: qaStatus !== 'pending' ? (existing && existing.qaVerifiedAt ? existing.qaVerifiedAt : nowIso) : '',
       qaRemark: existing ? (existing.qaRemark || '') : '',
       createdAt: existing ? existing.createdAt : nowIso,
@@ -724,7 +886,7 @@
       await DB.saveRecord(record);
       let syncNote = '';
       if (state.settings.gasWebAppUrl) {
-        const syncRes = await Cloud.pushRecordToCloud(record);
+        const syncRes = await Cloud.pushRecordToCloud(record, getAuthPayload());
         syncNote = syncRes.synced
           ? ' และซิงค์ลง Google Sheets เรียบร้อยแล้ว!'
           : ' ในเครื่องแล้ว (รอซิงค์ Google Sheets: ' + (syncRes.error || 'ไม่มีสัญญาณเน็ต') + ')';
@@ -1135,12 +1297,14 @@
           </div>
           <div class="record-actions">
             <button type="button" class="btn btn-primary btn-sm" data-act="detail" data-id="${U.escapeHtml(r.id)}">
-              ${r.qaStatus === 'pending' ? 'ตรวจรับรอง QA / ดูรายละเอียด' : 'ดูรายละเอียด / พิมพ์'}
+              ${r.qaStatus === 'pending' ? 'ตรวจรับรอง / ดูรายละเอียด' : 'ดูรายละเอียด / พิมพ์'}
             </button>
-            <div style="display:flex; gap:6px;">
-              <button type="button" class="btn btn-outline btn-sm" data-act="edit" data-id="${U.escapeHtml(r.id)}">แก้ไข</button>
-              <button type="button" class="btn btn-danger-outline btn-sm" data-act="delete" data-id="${U.escapeHtml(r.id)}">ลบ</button>
-            </div>
+            ${isAdmin() ? `
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn btn-outline btn-sm" data-act="edit" data-id="${U.escapeHtml(r.id)}">แก้ไข</button>
+                <button type="button" class="btn btn-danger-outline btn-sm" data-act="delete" data-id="${U.escapeHtml(r.id)}">ลบ</button>
+              </div>
+            ` : ''}
           </div>
         </article>
       `;
@@ -1159,12 +1323,16 @@
         const rec = state.records.find(function (x) { return x.id === id; });
         if (!rec) return;
         if (act === 'detail') openDetailModal(id);
-        else if (act === 'edit') loadRecordIntoForm(rec);
+        else if (act === 'edit') {
+          if (!isAdmin()) { U.showToast('เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่แก้ไขบันทึกได้', 'warn'); return; }
+          loadRecordIntoForm(rec);
+        }
         else if (act === 'delete') {
+          if (!isAdmin()) { U.showToast('เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่ลบบันทึกได้', 'warn'); return; }
           if (confirm('ยืนยันการลบบันทึกโซน ' + rec.zoneCode + ' วันที่ ' + U.formatThaiDate(rec.date) + ' ?')) {
             await DB.deleteRecord(id);
             if (state.settings.gasWebAppUrl) {
-              Cloud.deleteRecordFromCloud(id).catch(function (e) { console.warn(e); });
+              Cloud.deleteRecordFromCloud(id, getAuthPayload()).catch(function (e) { U.showToast(e.message, 'error'); });
             }
             await reloadAllData();
             renderCloudStatusUI();
@@ -1262,43 +1430,54 @@
         </div>
       </div>
 
-      <!-- Inline Supervisor Verification Panel -->
-      <div class="qa-verify-box">
-        <h4 style="margin-bottom:10px; color:var(--primary);">ส่วนลงชื่อตรวจรับรองโดยหัวหน้างาน</h4>
-        <div class="form-row-2">
-          <div class="form-group">
-            <label for="modalQaInspector">ผู้ตรวจรับรอง (หัวหน้างาน)</label>
-            <select id="modalQaInspector">
-              <option value="">-- เลือกผู้ตรวจรับรอง (หัวหน้างาน) --</option>
-              ${qaList.map(function (s) {
-                return '<option value="' + U.escapeHtml(s.id) + '" ' + (rec.qaInspectorId === s.id ? 'selected' : '') + '>' + U.escapeHtml(s.name) + '</option>';
-              }).join('')}
-            </select>
+      <!-- Inline Supervisor Verification Panel (Role Protected) -->
+      ${isQaOrAdmin() ? `
+        <div class="qa-verify-box">
+          <h4 style="margin-bottom:10px; color:var(--primary);">ส่วนลงชื่อตรวจรับรองโดยหัวหน้างาน</h4>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="modalQaInspector">ผู้ตรวจรับรอง (หัวหน้างาน)</label>
+              <select id="modalQaInspector" ${state.auth.role === 'qa' ? 'disabled' : ''}>
+                <option value="">-- เลือกผู้ตรวจรับรอง (หัวหน้างาน) --</option>
+                ${qaList.map(function (s) {
+                  const selectedId = state.auth.role === 'qa' ? state.auth.staffId : rec.qaInspectorId;
+                  return '<option value="' + U.escapeHtml(s.id) + '" ' + (selectedId === s.id ? 'selected' : '') + '>' + U.escapeHtml(s.name) + '</option>';
+                }).join('')}
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="modalQaStatus">สถานะการตรวจรับรอง</label>
+              <select id="modalQaStatus">
+                <option value="approved" ${rec.qaStatus === 'approved' ? 'selected' : ''}>ผ่านการตรวจรับรอง</option>
+                <option value="rejected" ${rec.qaStatus === 'rejected' ? 'selected' : ''}>ไม่ผ่าน ต้องแก้ไข</option>
+              </select>
+            </div>
           </div>
-          <div class="form-group">
-            <label for="modalQaStatus">สถานะการตรวจรับรอง</label>
-            <select id="modalQaStatus">
-              <option value="approved" ${rec.qaStatus === 'approved' ? 'selected' : ''}>ผ่านการตรวจรับรอง</option>
-              <option value="rejected" ${rec.qaStatus === 'rejected' ? 'selected' : ''}>ไม่ผ่าน ต้องแก้ไข</option>
-            </select>
+          <div class="form-group mt-sm">
+            <label for="modalQaRemark">ความเห็นผู้ตรวจรับรอง / หมายเหตุการตรวจ (ถ้ามี)</label>
+            <input type="text" id="modalQaRemark" value="${U.escapeHtml(rec.qaRemark || '')}" placeholder="เช่น ตรวจพื้นที่จริงแล้ว สะอาด ไร้หยากไย่และสัตว์พาหะ" />
+          </div>
+          <div class="mt-sm">
+            <div class="sig-head">
+              <span class="small"><strong>ลงลายเซ็นผู้ตรวจรับรอง (หัวหน้างาน)</strong></span>
+              <button type="button" class="btn-link" id="btnClearModalQaSig">ล้างลายเซ็น</button>
+            </div>
+            <canvas id="modalQaSigCanvas" class="sig-canvas" width="520" height="120"></canvas>
+          </div>
+          <div class="modal-footer" style="margin-top:12px;">
+            <button type="button" class="btn btn-outline btn-sm" id="btnPrintSingleRecord">พิมพ์ใบตรวจรายการนี้ (PDF)</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btnSaveQaVerify">บันทึกผลการตรวจรับรอง</button>
           </div>
         </div>
-        <div class="form-group mt-sm">
-          <label for="modalQaRemark">ความเห็นผู้ตรวจรับรอง / ผล Swab หรือ ATP (ถ้ามี)</label>
-          <input type="text" id="modalQaRemark" value="${U.escapeHtml(rec.qaRemark || '')}" placeholder="เช่น ตรวจ Visual ผ่าน / ค่า ATP = 18 RLU (ผ่านเกณฑ์)" />
-        </div>
-        <div class="mt-sm">
-          <div class="sig-head">
-            <span class="small"><strong>ลงลายเซ็นผู้ตรวจรับรอง (QA)</strong></span>
-            <button type="button" class="btn-link" id="btnClearModalQaSig">ล้างลายเซ็น</button>
+      ` : `
+        <div class="qa-verify-box" style="text-align:center;">
+          <p class="small"><strong>การตรวจรับรองสงวนสิทธิ์เฉพาะหัวหน้างาน / ผู้ดูแลระบบ</strong></p>
+          <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:10px;">
+            <button type="button" class="btn btn-outline btn-sm" id="btnPrintSingleRecord">พิมพ์ใบตรวจรายการนี้ (PDF)</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btnUnlockQaInModal">&#128275; ปลดล็อกสิทธิ์หัวหน้างานด้วย PIN</button>
           </div>
-          <canvas id="modalQaSigCanvas" class="sig-canvas" width="520" height="120"></canvas>
         </div>
-        <div class="modal-footer" style="margin-top:12px;">
-          <button type="button" class="btn btn-outline btn-sm" id="btnPrintSingleRecord">พิมพ์ใบตรวจรายการนี้ (PDF)</button>
-          <button type="button" class="btn btn-primary btn-sm" id="btnSaveQaVerify">บันทึกผลการตรวจรับรอง QA</button>
-        </div>
-      </div>
+      `}
     `;
 
     openModal('detailModal');
@@ -1310,6 +1489,22 @@
       });
     });
 
+    $('btnPrintSingleRecord').addEventListener('click', function () {
+      printRecordsReport([rec], 'ใบตรวจบันทึกการทำความสะอาด — ' + rec.zoneCode + ' (' + U.formatThaiDate(rec.date) + ')');
+    });
+
+    if (!isQaOrAdmin()) {
+      const btnUnlock = $('btnUnlockQaInModal');
+      if (btnUnlock) {
+        btnUnlock.addEventListener('click', function () {
+          openRolePinModal('qa', function () {
+            openDetailModal(recordId);
+          });
+        });
+      }
+      return;
+    }
+
     // Init modal QA signature pad
     state.modalQaPad = U.createSignaturePad($('modalQaSigCanvas'));
     if (rec.qaSignature) state.modalQaPad.fromDataURL(rec.qaSignature);
@@ -1318,12 +1513,8 @@
       if (state.modalQaPad) state.modalQaPad.clear();
     });
 
-    $('btnPrintSingleRecord').addEventListener('click', function () {
-      printRecordsReport([rec], 'ใบตรวจบันทึกการทำความสะอาด — ' + rec.zoneCode + ' (' + U.formatThaiDate(rec.date) + ')');
-    });
-
     $('btnSaveQaVerify').addEventListener('click', async function () {
-      const qaId = $('modalQaInspector').value;
+      const qaId = state.auth.role === 'qa' ? state.auth.staffId : $('modalQaInspector').value;
       const qaStatus = $('modalQaStatus').value;
       if (qaStatus !== 'pending' && !qaId) {
         U.showToast('กรุณาเลือกชื่อผู้ตรวจรับรอง', 'warn');
@@ -1333,7 +1524,7 @@
       const updated = Object.assign({}, rec, {
         qaStatus: qaStatus,
         qaInspectorId: qaId,
-        qaInspectorName: qaStaff ? qaStaff.name : '',
+        qaInspectorName: qaStaff ? qaStaff.name : (state.auth.name || ''),
         qaRemark: $('modalQaRemark').value.trim(),
         qaSignature: state.modalQaPad ? state.modalQaPad.toDataURL() : rec.qaSignature,
         qaVerifiedAt: qaStatus !== 'pending' ? new Date().toISOString() : '',
@@ -1346,7 +1537,11 @@
       try {
         await DB.saveRecord(updated);
         if (state.settings.gasWebAppUrl) {
-          await Cloud.pushRecordToCloud(updated);
+          const syncRes = await Cloud.pushRecordToCloud(updated, getAuthPayload());
+          if (!syncRes.synced && syncRes.error) {
+            U.showToast('ซิงค์ไม่สำเร็จ: ' + syncRes.error, 'error');
+            return;
+          }
         }
         await reloadAllData();
         renderCloudStatusUI();
@@ -1404,7 +1599,13 @@
           openZoneModal(z);
         } else if (act === 'toggle') {
           await DB.saveZone(Object.assign({}, z, { active: z.active === false }));
-          if (state.settings.gasWebAppUrl) Cloud.pushZonesToCloud().catch(function () {});
+          if (state.settings.gasWebAppUrl) {
+            try {
+              await Cloud.pushZonesToCloud(getAuthPayload());
+            } catch (e) {
+              U.showToast('อัปเดตในเครื่องแล้ว แต่ซิงค์ Sheet ไม่สำเร็จ: ' + e.message, 'error');
+            }
+          }
           await reloadAllData();
           renderZoneManagement();
           renderZoneCards();
@@ -1413,7 +1614,13 @@
         } else if (act === 'delete') {
           if (confirm('ยืนยันการลบโซน "' + z.code + ' ' + z.name + '" ? (ข้อมูลประวัติเก่าที่เคยบันทึกไว้จะไม่สูญหาย)')) {
             await DB.deleteZone(z.id);
-            if (state.settings.gasWebAppUrl) Cloud.pushZonesToCloud().catch(function () {});
+            if (state.settings.gasWebAppUrl) {
+              try {
+                await Cloud.pushZonesToCloud(getAuthPayload());
+              } catch (e) {
+                U.showToast('ลบในเครื่องแล้ว แต่ซิงค์ Sheet ไม่สำเร็จ: ' + e.message, 'error');
+              }
+            }
             await reloadAllData();
             renderZoneManagement();
             renderZoneCards();
@@ -1464,15 +1671,37 @@
       active: existing ? (existing.active !== false) : true
     };
 
-    await DB.saveZone(zoneObj);
-    if (state.settings.gasWebAppUrl) Cloud.pushZonesToCloud().catch(function () {});
-    await reloadAllData();
-    renderZoneManagement();
-    renderZoneCards();
-    renderFilterDropdowns();
-    renderDashboard();
-    closeModal('zoneModal');
-    U.showToast(existing ? 'แก้ไขข้อมูลโซนเรียบร้อยแล้ว' : 'เพิ่มโซนทำความสะอาดใหม่เรียบร้อยแล้ว', 'success');
+    const submitBtn = $('zoneForm').querySelector('button[type="submit"]');
+    const origLabel = submitBtn ? submitBtn.textContent : 'บันทึกโซน';
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = state.settings.gasWebAppUrl ? 'กำลังบันทึกและซิงค์ลง Sheet...' : 'กำลังบันทึก...';
+    }
+
+    try {
+      await DB.saveZone(zoneObj);
+      let cloudMsg = '';
+      if (state.settings.gasWebAppUrl) {
+        try {
+          await Cloud.pushZonesToCloud(getAuthPayload());
+          cloudMsg = ' และซิงค์ลง Google Sheet แล้ว';
+        } catch (cloudErr) {
+          U.showToast('บันทึกในเครื่องแล้ว แต่ซิงค์ลง Google Sheet ไม่สำเร็จ: ' + cloudErr.message, 'error');
+        }
+      }
+      await reloadAllData();
+      renderZoneManagement();
+      renderZoneCards();
+      renderFilterDropdowns();
+      renderDashboard();
+      closeModal('zoneModal');
+      U.showToast((existing ? 'แก้ไขข้อมูลโซนเรียบร้อย' : 'เพิ่มโซน ' + zoneObj.code + ' เรียบร้อย') + cloudMsg, 'success');
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = origLabel;
+      }
+    }
   }
 
   function renderStaffManagement() {
@@ -1480,7 +1709,8 @@
     const roleLabels = {
       operator: 'ผู้บันทึก (Operator)',
       qa: 'ผู้ตรวจรับรอง (หัวหน้างาน)',
-      both: 'ผู้บันทึก & หัวหน้างาน'
+      both: 'ผู้บันทึก & หัวหน้างาน',
+      admin: 'ผู้ดูแลระบบ (Admin)'
     };
 
     wrap.innerHTML = state.staff.map(function (s) {
@@ -1499,7 +1729,7 @@
       btn.addEventListener('click', async function () {
         if (confirm('ยืนยันการลบรายชื่อพนักงานนี้?')) {
           await DB.deleteStaff(btn.dataset.delStaff);
-          if (state.settings.gasWebAppUrl) Cloud.pushStaffToCloud().catch(function () {});
+          if (state.settings.gasWebAppUrl) Cloud.pushStaffToCloud(getAuthPayload()).catch(function (e) { U.showToast(e.message, 'error'); });
           await reloadAllData();
           renderStaffManagement();
           renderStaffDropdowns();
@@ -1705,7 +1935,7 @@
         role: 'operator'
       };
       await DB.saveStaff(newStaff);
-      if (state.settings.gasWebAppUrl) Cloud.pushStaffToCloud().catch(function () {});
+      if (state.settings.gasWebAppUrl) Cloud.pushStaffToCloud(getAuthPayload()).catch(function () {});
       await reloadAllData();
       renderStaffDropdowns();
       renderStaffManagement();
@@ -1881,12 +2111,136 @@
       U.showToast('ส่งออกไฟล์ Excel (CSV) เรียบร้อยแล้ว', 'success');
     });
 
+    // Access Control & PIN Unlock Events
+    $('sitePasscodeForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const code = ($('sitePasscodeInput').value || '').trim();
+      const errBox = $('sitePasscodeError');
+      const btn = $('btnUnlockSite');
+      errBox.hidden = true;
+      btn.disabled = true;
+      btn.textContent = 'กำลังตรวจสอบรหัสผ่าน...';
+      try {
+        await Cloud.verifySitePasscode(code);
+        state.auth.siteUnlocked = true;
+        try {
+          if ($('rememberSiteAccess').checked) {
+            localStorage.setItem('patrol_site_unlocked', '1');
+          } else {
+            sessionStorage.setItem('patrol_site_unlocked', '1');
+          }
+        } catch (_) {}
+        $('siteAuthGate').hidden = true;
+        U.showToast('เข้าสู่ระบบเรียบร้อยแล้ว', 'success');
+      } catch (err) {
+        errBox.textContent = err.message || 'รหัสผ่านเข้าใช้งานไม่ถูกต้อง';
+        errBox.hidden = false;
+        $('sitePasscodeInput').select();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'เข้าสู่ระบบ';
+      }
+    });
+
+    $('btnRoleSwitch').addEventListener('click', function () {
+      openRolePinModal(state.auth.role === 'admin' ? 'admin' : 'qa');
+    });
+
+    $('btnUnlockQaInForm').addEventListener('click', function () {
+      openRolePinModal('qa');
+    });
+
+    document.querySelectorAll('#pinModeTabs .seg-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        state.pinModalMode = b.dataset.pinMode;
+        syncPinModalModeUI();
+        $('rolePinError').hidden = true;
+        $('rolePinInput').focus();
+      });
+    });
+
+    $('rolePinForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const mode = state.pinModalMode;
+      const staffId = mode === 'qa' ? $('pinSupervisorSelect').value : '';
+      const pin = ($('rolePinInput').value || '').trim();
+      const errEl = $('rolePinError');
+      errEl.hidden = true;
+
+      if (mode === 'qa' && !staffId) {
+        errEl.textContent = 'กรุณาเลือกชื่อหัวหน้างานก่อนกรอก PIN';
+        errEl.hidden = false;
+        return;
+      }
+
+      const btn = $('btnVerifyPinSubmit');
+      btn.disabled = true;
+      btn.textContent = 'กำลังตรวจสอบ PIN...';
+      try {
+        const res = await Cloud.verifyRolePin(mode, staffId, pin);
+        state.auth.role = res.role;
+        state.auth.staffId = res.staffId || '';
+        state.auth.name = res.name || '';
+        state.auth.pin = pin;
+        closeModal('rolePinModal');
+        renderRoleAccessUI();
+        renderRecordsList();
+        U.showToast('ปลดล็อกสิทธิ์ ' + (res.role === 'admin' ? 'ผู้ดูแลระบบ (Admin)' : ('หัวหน้างาน ' + res.name)) + ' เรียบร้อยแล้ว', 'success');
+        if (typeof state.pendingAuthCallback === 'function') {
+          const cb = state.pendingAuthCallback;
+          state.pendingAuthCallback = null;
+          cb();
+        }
+      } catch (err) {
+        errEl.textContent = err.message || 'รหัส PIN ไม่ถูกต้อง';
+        errEl.hidden = false;
+        $('rolePinInput').select();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'ยืนยันรหัส PIN';
+      }
+    });
+
+    $('btnRevertToOperator').addEventListener('click', function () {
+      state.auth.role = 'operator';
+      state.auth.staffId = '';
+      state.auth.name = '';
+      state.auth.pin = '';
+      closeModal('rolePinModal');
+      renderRoleAccessUI();
+      renderRecordsList();
+      if (state.activeTab === 'settings') switchTab('form', true);
+      U.showToast('สลับกลับเป็นสิทธิ์พนักงานทั่วไปแล้ว', 'success');
+    });
+
+    $('btnLogoutSite').addEventListener('click', lockSiteGate);
+    $('btnLockAppNow').addEventListener('click', lockSiteGate);
+
+    $('securityCodesForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const newSite = ($('newSitePasscode').value || '').trim();
+      const newAdm = ($('newAdminPin').value || '').trim();
+      if (!newSite && !newAdm) {
+        U.showToast('กรุณากรอกรหัสผ่านเข้าเว็บใหม่ หรือ PIN ผู้ดูแลระบบใหม่อย่างน้อย 1 ช่อง', 'warn');
+        return;
+      }
+      try {
+        await Cloud.updateSecurityCodes(newSite, newAdm, getAuthPayload());
+        if (newAdm) state.auth.pin = newAdm;
+        $('newSitePasscode').value = '';
+        $('newAdminPin').value = '';
+        U.showToast('อัปเดตรหัสผ่านใหม่ลง Google Sheet เรียบร้อยแล้ว!', 'success');
+      } catch (err) {
+        U.showToast('อัปเดตรหัสผ่านไม่สำเร็จ: ' + err.message, 'error');
+      }
+    });
+
     // Zone management
     $('btnOpenAddZone').addEventListener('click', function () { openZoneModal(null); });
     $('btnResetDefaultZones').addEventListener('click', async function () {
       if (confirm('รีเซ็ตรายการโซนทั้งหมดกลับเป็นโซนมาตรฐานอาคารผลิต 19 โซน (Z01–Z19)? (ประวัติที่เคยบันทึกไว้จะไม่สูญหาย)')) {
         await DB.resetDefaultZones();
-        if (state.settings.gasWebAppUrl) Cloud.pushZonesToCloud().catch(function () {});
+        if (state.settings.gasWebAppUrl) Cloud.pushZonesToCloud(getAuthPayload()).catch(function (e) { U.showToast(e.message, 'error'); });
         await reloadAllData();
         renderZoneManagement();
         renderZoneCards();
@@ -1899,6 +2253,12 @@
 
     // Google Sheets Cloud Sync Controls
     $('btnCloudStatus').addEventListener('click', function () {
+      if (!isAdmin()) {
+        openRolePinModal('admin', function () {
+          switchTab('settings', true);
+        });
+        return;
+      }
       switchTab('settings');
       const el = $('googleSheetCard');
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1915,7 +2275,7 @@
       }
       U.showToast('กำลังซิงค์ข้อมูลกับ Google Sheets...', '');
       try {
-        const pushRes = await Cloud.syncPendingRecords();
+        const pushRes = await Cloud.syncPendingRecords(getAuthPayload());
         await Cloud.pullAllFromCloud();
         await reloadAllData();
         renderAll();
@@ -1957,7 +2317,7 @@
       const btn = $('btnPushPendingGas');
       btn.disabled = true;
       try {
-        const res = await Cloud.syncPendingRecords();
+        const res = await Cloud.syncPendingRecords(getAuthPayload());
         await reloadAllData();
         renderAll();
         U.showToast('ส่งรายการค้างซิงค์สำเร็จ ' + res.pushed + ' รายการ' + (res.failed ? ' (ไม่สำเร็จ ' + res.failed + ')' : ''), res.failed ? 'warn' : 'success');
@@ -1974,7 +2334,7 @@
       let ok = 0, fail = 0;
       try {
         for (const rec of state.records) {
-          const r = await Cloud.pushRecordToCloud(rec);
+          const r = await Cloud.pushRecordToCloud(rec, getAuthPayload());
           if (r.synced) ok++; else fail++;
         }
         await reloadAllData();
@@ -2000,15 +2360,19 @@
       e.preventDefault();
       const name = $('newStaffName').value.trim();
       if (!name) return;
+      const role = $('newStaffRole').value;
+      const pinVal = ($('newStaffPin') ? $('newStaffPin').value : '').trim();
       await DB.saveStaff({
-        id: 'st-' + Date.now(),
+        id: (role === 'qa' ? 'sup-' : (role === 'admin' ? 'adm-' : 'op-')) + Date.now(),
         name: name,
-        code: $('newStaffCode').value.trim(),
-        role: $('newStaffRole').value
+        code: $('newStaffCode').value.trim() || (role === 'qa' ? 'หัวหน้างาน' : (role === 'admin' ? 'Admin' : 'ผู้บันทึก')),
+        role: role,
+        pin: pinVal
       });
-      if (state.settings.gasWebAppUrl) Cloud.pushStaffToCloud().catch(function () {});
+      if (state.settings.gasWebAppUrl) Cloud.pushStaffToCloud(getAuthPayload()).catch(function (err) { U.showToast(err.message, 'error'); });
       $('newStaffName').value = '';
       $('newStaffCode').value = '';
+      if ($('newStaffPin')) $('newStaffPin').value = '';
       await reloadAllData();
       renderStaffManagement();
       renderStaffDropdowns();
@@ -2025,7 +2389,7 @@
         docRev: $('settingDocRev').value.trim() || App.DEFAULT_SETTINGS.docRev
       });
       await DB.saveSettings(val);
-      if (val.gasWebAppUrl) Cloud.pushSettingsToCloud(val).catch(function () {});
+      if (val.gasWebAppUrl) Cloud.pushSettingsToCloud(val, getAuthPayload()).catch(function (err) { U.showToast(err.message, 'error'); });
       state.settings = val;
       renderHeaderSettings();
       U.showToast('บันทึกข้อมูลโรงงานและรหัสเอกสารเรียบร้อยแล้ว', 'success');
@@ -2061,8 +2425,11 @@
     $('btnLoadDemoData').addEventListener('click', handleLoadDemoData);
 
     $('btnClearAllRecords').addEventListener('click', async function () {
-      if (confirm('ยืนยันการล้างประวัติการบันทึกทำความสะอาดทั้งหมด? (โซนพื้นที่และรายชื่อพนักงานจะยังคงอยู่)')) {
+      if (confirm('ยืนยันการล้างประวัติการบันทึกทำความสะอาดทั้งหมดในเครื่องนี้? (โซนพื้นที่และรายชื่อพนักงานจะยังคงอยู่)')) {
         await DB.clearRecords();
+        if (state.settings.gasWebAppUrl && confirm('ต้องการล้างข้อมูลในชีต Records บน Google Sheet ด้วยหรือไม่?')) {
+          Cloud.clearRecordsFromCloud(getAuthPayload()).catch(function (e) { U.showToast(e.message, 'error'); });
+        }
         await reloadAllData();
         updatePendingBadge();
         renderDashboard();
