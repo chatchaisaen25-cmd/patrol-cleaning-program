@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Patrol Cleaning Program — ระบบบันทึกการทำความสะอาดอาคารผลิต (GHP / FSSC 22000)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Top Header -->
+  <header class="app-header no-print">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 id="headerPlantName">Patrol Cleaning Program</h1>
+          <p class="brand-sub">ระบบบันทึกการทำความสะอาดอาคารผลิต • มาตรฐาน GHP &amp; FSSC 22000 <span id="headerDocCode" class="doc-pill">FM-QA-CLN-001</span></p>
+        </div>
+      </div>
+
+      <div class="header-actions" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="cloud-pill cloud-offline" id="btnCloudStatus" title="คลิกเพื่อตั้งค่าการเชื่อมต่อ Google Sheets">
+          <span class="cloud-dot"></span>
+          <span id="cloudStatusText">โหมดเครื่อง (Offline)</span>
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnQuickSync" title="ซิงค์ข้อมูลกับ Google Sheets" hidden>
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          <span>ซิงค์ Sheet</span>
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnOpenGuide" title="คู่มือมาตรฐาน GHP / FSSC 22000">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span>คู่มือ GHP / FSSC</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Primary Navigation -->
+    <nav class="main-nav" role="tablist" aria-label="เมนูหลัก">
+      <button type="button" class="nav-tab active" data-tab="form" role="tab" aria-selected="true">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+        <span>บันทึกทำความสะอาด</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="dashboard" role="tab" aria-selected="false">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+        <span>รายงานสรุปภาพรวม</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="records" role="tab" aria-selected="false">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        <span>ประวัติ &amp; ตรวจรับรอง QA</span>
+        <span class="nav-badge" id="pendingBadge" hidden>0</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="settings" role="tab" aria-selected="false">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>จัดการโซน &amp; ตั้งค่า</span>
+      </button>
+    </nav>
+  </header>
+
+  <main class="app-main no-print">
+    <!-- ==================== TAB 1: CLEANING RECORD FORM ==================== -->
+    <section id="tab-form" class="tab-panel active">
+      <div class="page-head">
+        <div>
+          <h2 id="formTitle">แบบฟอร์มบันทึกการทำความสะอาดอาคารผลิต</h2>
+          <p class="muted">กรอกข้อมูลผู้บันทึก เลือกโซน แนบรูปภาพก่อน-หลัง และตรวจประเมินตาม Checklist มาตรฐาน GHP / FSSC 22000</p>
+        </div>
+        <div class="page-head-actions">
+          <button type="button" class="btn btn-outline btn-sm" id="btnResetForm">ล้างฟอร์มเริ่มใหม่</button>
+        </div>
+      </div>
+
+      <form id="cleaningForm" novalidate>
+        <input type="hidden" id="editingRecordId" value="" />
+
+        <!-- Section 1: Recorder & Date/Time -->
+        <div class="card">
+          <div class="card-header">
+            <div class="step-num">1</div>
+            <div>
+              <h3>ข้อมูลผู้บันทึก และวัน-เวลาที่ทำความสะอาด</h3>
+              <p class="card-sub">เลือกชื่อผู้บันทึกและวัน-เวลาได้สะดวกรวดเร็ว</p>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="recorderSelect">ผู้บันทึก / พนักงานทำความสะอาด <span class="req">*</span></label>
+              <div class="input-with-btn">
+                <select id="recorderSelect" required></select>
+                <button type="button" class="btn btn-outline btn-sm" id="btnQuickAddStaff" title="เพิ่มชื่อพนักงานด่วน">+ เพิ่มชื่อ</button>
+              </div>
+              <div id="recorderChips" class="quick-chips" aria-label="เลือกพนักงานด่วน"></div>
+            </div>
+
+            <div class="form-group">
+              <label>กะการทำงาน (Shift)</label>
+              <div class="segmented" id="shiftSelector">
+                <button type="button" class="seg-btn active" data-value="กะเช้า (06:00-14:00)">กะเช้า</button>
+                <button type="button" class="seg-btn" data-value="กะบ่าย (14:00-22:00)">กะบ่าย</button>
+                <button type="button" class="seg-btn" data-value="กะดึก (22:00-06:00)">กะดึก</button>
+              </div>
+              <input type="hidden" id="shiftInput" value="กะเช้า (06:00-14:00)" />
+            </div>
+
+            <div class="form-group">
+              <label for="cleanDate">วันที่ทำความสะอาด <span class="req">*</span></label>
+              <div class="date-row">
+                <input type="date" id="cleanDate" required />
+                <button type="button" class="btn btn-outline btn-sm" id="btnDateToday">วันนี้</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btnDateYesterday">เมื่อวาน</button>
+              </div>
+              <div class="thai-date-preview" id="thaiDatePreview"></div>
+            </div>
+
+            <div class="form-group">
+              <label>ช่วงเวลาทำความสะอาด</label>
+              <div class="time-row">
+                <div>
+                  <span class="mini-label">เริ่ม</span>
+                  <input type="time" id="startTime" />
+                </div>
+                <span class="time-sep">ถึง</span>
+                <div>
+                  <span class="mini-label">เสร็จ</span>
+                  <input type="time" id="endTime" />
+                </div>
+                <button type="button" class="btn btn-outline btn-sm" id="btnTimeNow">เวลาตอนนี้</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Zone Selection -->
+        <div class="card">
+          <div class="card-header card-header-split">
+            <div class="card-header-left">
+              <div class="step-num">2</div>
+              <div>
+                <h3>เลือกโซนทำความสะอาด <span class="req">*</span></h3>
+                <p class="card-sub">เลือกพื้นที่ที่ทำความสะอาด (สามารถเพิ่ม/ลดโซนได้ที่เมนู "จัดการโซน &amp; ตั้งค่า")</p>
+              </div>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" id="btnGoManageZones">
+              + เพิ่ม / จัดการโซน
+            </button>
+          </div>
+
+          <div class="form-group">
+            <label for="zoneSelect">เลือกโซนพื้นที่ทำความสะอาด (Z01–Z19) <span class="req">*</span></label>
+            <select id="zoneSelect" required>
+              <option value="">-- กรุณาเลือกโซนทำความสะอาด --</option>
+            </select>
+          </div>
+          <input type="hidden" id="selectedZoneId" required />
+
+          <!-- Sub-areas inside selected zone (shown after selecting from dropdown) -->
+          <div id="subAreaBox" class="sub-area-box" hidden>
+            <div id="selectedZoneMeta" class="zone-selected-meta" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:10px; padding-bottom:10px; border-bottom:1px solid var(--border);"></div>
+            <div class="sub-area-head">
+              <strong>จุดทำความสะอาดย่อยในโซน <span id="selectedZoneLabel"></span></strong>
+              <button type="button" class="btn-link" id="btnToggleAllSubAreas">เลือกทั้งหมด</button>
+            </div>
+            <div id="subAreaChips" class="sub-area-chips"></div>
+            <div class="form-group mt-sm">
+              <label for="cleaningTypeSelect">ประเภทการทำความสะอาด</label>
+              <select id="cleaningTypeSelect">
+                <option value="ทำความสะอาดประจำวัน (Daily Cleaning)">ทำความสะอาดประจำวัน (Daily Cleaning)</option>
+                <option value="ทำความสะอาดแบบแห้ง (Dry Clean — ปัดหยากไย่/กวาด/ดูดฝุ่น)">ทำความสะอาดแบบแห้ง (Dry Clean — ปัดหยากไย่/กวาด/ดูดฝุ่น)</option>
+                <option value="ทำความสะอาดแบบเปียก (Wet Clean — ล้างคราบน้ำเชื่อม/บ่อซัม)">ทำความสะอาดแบบเปียก (Wet Clean — ล้างคราบน้ำเชื่อม/บ่อซัม)</option>
+                <option value="ทำความสะอาดใหญ่ประจำสัปดาห์ (Deep Cleaning / Weekly)">ทำความสะอาดใหญ่ประจำสัปดาห์ (Deep Cleaning / Weekly)</option>
+                <option value="ทำความสะอาดแก้ไขซ้ำ (Re-clean)">ทำความสะอาดแก้ไขซ้ำ (Re-clean)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 3: Before / After Photos -->
+        <div class="card">
+          <div class="card-header card-header-split">
+            <div class="card-header-left">
+              <div class="step-num">3</div>
+              <div>
+                <h3>แนบรูปภาพก่อน และ หลังทำความสะอาด</h3>
+                <p class="card-sub">รองรับการถ่ายจากกล้องมือถือโดยตรง ย่อขนาดอัตโนมัติ พร้อมประทับวัน-เวลาและชื่อโซน</p>
+              </div>
+            </div>
+            <label class="toggle-inline">
+              <input type="checkbox" id="watermarkToggle" checked />
+              <span>ประทับวัน-เวลาลงบนรูป</span>
+            </label>
+          </div>
+
+          <div class="photo-columns">
+            <!-- Before -->
+            <div class="photo-panel photo-before">
+              <div class="photo-panel-head">
+                <span class="tag tag-before">ก่อนทำความสะอาด (BEFORE)</span>
+                <span class="photo-count" id="beforeCount">0 รูป</span>
+              </div>
+              <div class="photo-upload-actions">
+                <label class="btn btn-primary btn-sm upload-btn">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                  <span>ถ่ายรูป (กล้อง)</span>
+                  <input type="file" accept="image/*" capture="environment" id="beforeCameraInput" hidden />
+                </label>
+                <label class="btn btn-outline btn-sm upload-btn">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                  <span>เลือกจากไฟล์</span>
+                  <input type="file" accept="image/*" multiple id="beforeFileInput" hidden />
+                </label>
+              </div>
+              <div class="photo-grid" id="beforePhotoGrid">
+                <div class="photo-empty">ยังไม่มีรูปภาพก่อนทำความสะอาด</div>
+              </div>
+            </div>
+
+            <!-- After -->
+            <div class="photo-panel photo-after">
+              <div class="photo-panel-head">
+                <span class="tag tag-after">หลังทำความสะอาด (AFTER)</span>
+                <span class="photo-count" id="afterCount">0 รูป</span>
+              </div>
+              <div class="photo-upload-actions">
+                <label class="btn btn-success btn-sm upload-btn">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                  <span>ถ่ายรูป (กล้อง)</span>
+                  <input type="file" accept="image/*" capture="environment" id="afterCameraInput" hidden />
+                </label>
+                <label class="btn btn-outline btn-sm upload-btn">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                  <span>เลือกจากไฟล์</span>
+                  <input type="file" accept="image/*" multiple id="afterFileInput" hidden />
+                </label>
+              </div>
+              <div class="photo-grid" id="afterPhotoGrid">
+                <div class="photo-empty">ยังไม่มีรูปภาพหลังทำความสะอาด</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 4: GHP & FSSC 22000 Checklist -->
+        <div class="card">
+          <div class="card-header card-header-split">
+            <div class="card-header-left">
+              <div class="step-num">4</div>
+              <div>
+                <h3>Checklist มาตรฐานการทำความสะอาดอาคารผลิตน้ำตาลรีไฟน์ (GHP &amp; FSSC 22000)</h3>
+                <p class="card-sub">เน้นตรวจหยากไย่ ฝุ่นน้ำตาล สัตว์พาหะ จุดรั่วซึม และจุดอับสะสมความสกปรก (GHP &amp; ISO/TS 22002-1)</p>
+              </div>
+            </div>
+            <div class="checklist-toolbar">
+              <button type="button" class="btn btn-outline btn-sm" id="btnPassAllChecklist">เลือก "ผ่าน" ทั้งหมด</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnClearChecklist">ล้างการเลือก</button>
+            </div>
+          </div>
+
+          <!-- Live Compliance Score Banner -->
+          <div class="compliance-bar-wrap">
+            <div class="compliance-meta">
+              <span>ความสอดคล้องตามมาตรฐาน: <strong id="liveComplianceText">ยังไม่ได้ประเมิน</strong></span>
+              <span id="liveChecklistSummary" class="muted">ผ่าน 0 • ไม่ผ่าน 0 • N/A 0</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="liveComplianceBar" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div id="checklistContainer" class="checklist-groups"></div>
+
+          <!-- Corrective Action (CAR) Box - Auto shown when any item fails or toggled -->
+          <div id="carSection" class="car-box" hidden>
+            <div class="car-header">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              <div>
+                <h4>บันทึกการแก้ไขเบื้องต้น (Corrective Action / CAR)</h4>
+                <p>พบหัวข้อ Checklist ที่ไม่ผ่านมาตรฐาน GHP / FSSC 22000 กรุณาระบุรายละเอียดและการแก้ไข</p>
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="form-group full">
+                <label for="carIssue">รายละเอียดจุดบกพร่องที่พบ <span class="req">*</span></label>
+                <textarea id="carIssue" rows="2" placeholder="เช่น พบหยากไย่เหนือแนวสายพานน้ำตาล คราบน้ำเชื่อมเหนียวใต้ฐานปั๊ม หรือพบร่องรอยมดบริเวณมุมอับ"></textarea>
+              </div>
+              <div class="form-group full">
+                <label for="carAction">การแก้ไขเบื้องต้นทันที (Immediate Correction) <span class="req">*</span></label>
+                <textarea id="carAction" rows="2" placeholder="เช่น ปัด/ดูดหยากไย่ออกทั้งหมด ล้างคราบน้ำเชื่อมให้แห้งสนิท และแจ้งทีม Pest Control ตรวจซ้ำ"></textarea>
+              </div>
+              <div class="form-group">
+                <label for="carOwner">ผู้รับผิดชอบแก้ไข</label>
+                <input type="text" id="carOwner" placeholder="ชื่อพนักงาน / หัวหน้าไลน์" />
+              </div>
+              <div class="form-group">
+                <label for="carStatus">สถานะการแก้ไข</label>
+                <select id="carStatus">
+                  <option value="แก้ไขแล้ว รอตรวจซ้ำ">แก้ไขแล้ว รอตรวจซ้ำ</option>
+                  <option value="อยู่ระหว่างดำเนินการ">อยู่ระหว่างดำเนินการ</option>
+                  <option value="ปิดการแก้ไขเรียบร้อย">ปิดการแก้ไขเรียบร้อย</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group mt-md">
+            <label for="generalNotes">หมายเหตุเพิ่มเติม / การทำความสะอาดแบบแห้ง-เปียก / จุดที่แจ้งซ่อมบำรุง (ถ้ามี)</label>
+            <textarea id="generalNotes" rows="2" placeholder="เช่น ทำความสะอาดแบบแห้ง (Dry Clean) ปัดหยากไย่โครงเหล็กด้านบน และเช็กจุดดักแมลงเรียบร้อย"></textarea>
+          </div>
+        </div>
+
+        <!-- Section 5: Verification & Signatures -->
+        <div class="card">
+          <div class="card-header">
+            <div class="step-num">5</div>
+            <div>
+              <h3>การลงชื่อผู้บันทึก และผู้ตรวจรับรอง (หัวหน้างาน)</h3>
+              <p class="card-sub">สามารถให้หัวหน้างานตรวจรับรองทันที หรือมาตรวจรับรองภายหลังที่แท็บ "ประวัติ &amp; ตรวจรับรอง"</p>
+            </div>
+          </div>
+
+          <div class="signature-grid">
+            <!-- Recorder Signature -->
+            <div class="sig-panel">
+              <div class="sig-head">
+                <strong>ลายเซ็นผู้บันทึก (Recorder)</strong>
+                <button type="button" class="btn-link" id="btnClearRecorderSig">ล้างลายเซ็น</button>
+              </div>
+              <canvas id="recorderSigCanvas" class="sig-canvas" width="420" height="140"></canvas>
+              <p class="sig-hint">เซ็นชื่อด้วยนิ้วมือหรือเมาส์ในกรอบด้านบน</p>
+            </div>
+
+            <!-- Supervisor Verification -->
+            <div class="sig-panel">
+              <div class="sig-head">
+                <strong>การตรวจรับรอง (หัวหน้างาน)</strong>
+                <button type="button" class="btn-link" id="btnClearQaSig">ล้างลายเซ็น</button>
+              </div>
+              <div class="form-grid-compact">
+                <div class="form-group">
+                  <label for="qaStatusSelect">สถานะการตรวจรับรอง</label>
+                  <select id="qaStatusSelect">
+                    <option value="pending">-- เลือกสถานะการตรวจรับรอง --</option>
+                    <option value="approved">ผ่านการตรวจรับรอง</option>
+                    <option value="rejected">ไม่ผ่าน ต้องแก้ไข</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="qaInspectorSelect">ผู้ตรวจรับรอง (หัวหน้างาน)</label>
+                  <select id="qaInspectorSelect"></select>
+                </div>
+              </div>
+              <canvas id="qaSigCanvas" class="sig-canvas" width="420" height="140"></canvas>
+              <p class="sig-hint">เซ็นรับรองเมื่อตรวจพื้นที่จริงเรียบร้อย (เว้นว่างไว้ได้หากรอหัวหน้างานตรวจภายหลัง)</p>
+            </div>
+          </div>
+
+          <div class="form-submit-bar">
+            <button type="button" class="btn btn-outline" id="btnCancelEdit" hidden>ยกเลิกการแก้ไข</button>
+            <button type="submit" class="btn btn-primary btn-lg" id="btnSaveRecord">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+              <span id="btnSaveRecordText">บันทึกข้อมูลการทำความสะอาด</span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- ==================== TAB 2: SUMMARY DASHBOARD & REPORTS ==================== -->
+    <section id="tab-dashboard" class="tab-panel">
+      <div class="page-head">
+        <div>
+          <h2>รายงานสรุปภาพรวมการทำความสะอาด</h2>
+          <p class="muted">วิเคราะห์ความสอดคล้องตามมาตรฐาน GHP / FSSC 22000 แยกรายสัปดาห์และรายเดือน พร้อมส่งออก Excel / PDF</p>
+        </div>
+        <div class="page-head-actions">
+          <button type="button" class="btn btn-outline btn-sm" id="btnExportCsv">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>ส่งออก Excel (CSV)</span>
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnPrintReport">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            <span>พิมพ์ / บันทึก PDF</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Period Filter Bar -->
+      <div class="card filter-card">
+        <div class="period-controls">
+          <div class="segmented" id="reportModeSelector">
+            <button type="button" class="seg-btn active" data-mode="weekly">รายสัปดาห์</button>
+            <button type="button" class="seg-btn" data-mode="monthly">รายเดือน</button>
+            <button type="button" class="seg-btn" data-mode="custom">กำหนดช่วงวัน</button>
+            <button type="button" class="seg-btn" data-mode="all">ทั้งหมด</button>
+          </div>
+
+          <div class="period-nav" id="periodNavControls">
+            <button type="button" class="btn btn-outline btn-sm" id="btnPrevPeriod" title="ช่วงก่อนหน้า">&lsaquo;</button>
+            <span class="period-label" id="currentPeriodLabel">-</span>
+            <button type="button" class="btn btn-outline btn-sm" id="btnNextPeriod" title="ช่วงถัดไป">&rsaquo;</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnCurrentPeriod">ปัจจุบัน</button>
+          </div>
+
+          <div class="custom-range-inputs" id="customRangeControls" hidden>
+            <input type="date" id="customStartDate" aria-label="ตั้งแต่วันที่" />
+            <span>ถึง</span>
+            <input type="date" id="customEndDate" aria-label="ถึงวันที่" />
+          </div>
+        </div>
+
+        <div class="sub-filters">
+          <select id="dashZoneFilter" aria-label="กรองตามโซน">
+            <option value="all">ทุกโซนพื้นที่</option>
+          </select>
+          <select id="dashStaffFilter" aria-label="กรองตามผู้บันทึก">
+            <option value="all">ผู้บันทึกทุกคน</option>
+          </select>
+          <select id="dashStatusFilter" aria-label="กรองตามสถานะ">
+            <option value="all">ทุกสถานะ</option>
+            <option value="pass">ผ่านเกณฑ์ (100%)</option>
+            <option value="fail">พบจุดบกพร่อง (CAR)</option>
+            <option value="pending">รอตรวจรับรอง</option>
+            <option value="approved">ผ่านการตรวจรับรอง</option>
+            <option value="rejected">ไม่ผ่าน ต้องแก้ไข</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- KPI Summary Cards -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">จำนวนครั้งที่บันทึก</div>
+          <div class="kpi-value" id="kpiTotalRecords">0</div>
+          <div class="kpi-sub" id="kpiTotalSub">รายการในช่วงเวลาที่เลือก</div>
+        </div>
+        <div class="kpi-card kpi-teal">
+          <div class="kpi-label">ความสอดคล้อง GHP / FSSC เฉลี่ย</div>
+          <div class="kpi-value" id="kpiAvgCompliance">0%</div>
+          <div class="kpi-sub" id="kpiComplianceSub">เป้าหมาย &ge; 95%</div>
+        </div>
+        <div class="kpi-card kpi-amber">
+          <div class="kpi-label">ความครอบคลุมพื้นที่ (โซน)</div>
+          <div class="kpi-value" id="kpiZoneCoverage">0/0</div>
+          <div class="kpi-sub" id="kpiZoneCoverageSub">โซนที่บันทึกแล้วในช่วงนี้</div>
+        </div>
+        <div class="kpi-card kpi-rose">
+          <div class="kpi-label">รายการ CAR / รอตรวจรับรอง</div>
+          <div class="kpi-value" id="kpiIssuesCount">0 / 0</div>
+          <div class="kpi-sub">พบจุดบกพร่อง / รอ QA รับรอง</div>
+        </div>
+      </div>
+
+      <!-- Charts Row -->
+      <div class="charts-grid">
+        <div class="card">
+          <div class="card-header-simple">
+            <h3>ความสอดคล้องและจำนวนครั้งแยกตามโซน</h3>
+            <span class="muted small">เปรียบเทียบ % ผ่านเกณฑ์ของแต่ละโซน</span>
+          </div>
+          <div class="chart-box">
+            <canvas id="zoneChartCanvas" height="270"></canvas>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header-simple">
+            <h3>แนวโน้มการทำความสะอาดในช่วงเวลา</h3>
+            <span class="muted small">จำนวนครั้งที่บันทึกและรายการพบจุดบกพร่อง</span>
+          </div>
+          <div class="chart-box">
+            <canvas id="trendChartCanvas" height="270"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Coverage Matrix -->
+      <div class="card">
+        <div class="card-header-simple">
+          <div>
+            <h3>ตารางติดตามความครบถ้วนรายโซน (Zone Coverage Matrix)</h3>
+            <span class="muted small">แสดงสถานะการทำความสะอาดของแต่ละโซนในแต่ละวัน/สัปดาห์ เพื่อให้ตรวจสอบพื้นที่ที่ยังขาดได้ทันที</span>
+          </div>
+          <div class="matrix-legend">
+            <span><i class="dot dot-pass"></i> ผ่าน 100%</span>
+            <span><i class="dot dot-warn"></i> พบจุดแก้ไข (CAR)</span>
+            <span><i class="dot dot-empty"></i> ยังไม่มีบันทึก</span>
+          </div>
+        </div>
+        <div id="coverageMatrixContainer" class="table-responsive"></div>
+      </div>
+
+      <!-- Top Non-Conformities & Recent Records -->
+      <div class="charts-grid">
+        <div class="card">
+          <div class="card-header-simple">
+            <h3>หัวข้อ GHP / FSSC ที่พบไม่ผ่านบ่อยที่สุด</h3>
+            <span class="muted small">ข้อมูลสำหรับทบทวนและปรับปรุงระบบ (Continuous Improvement)</span>
+          </div>
+          <div id="topIssuesList" class="top-issues-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header-simple">
+            <h3>สรุปรายการล่าสุดในช่วงเวลานี้</h3>
+            <button type="button" class="btn-link" id="btnViewAllRecords">ดูประวัติทั้งหมด &rarr;</button>
+          </div>
+          <div id="dashRecentList" class="mini-records-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: RECORDS & QA VERIFICATION ==================== -->
+    <section id="tab-records" class="tab-panel">
+      <div class="page-head">
+        <div>
+          <h2>ประวัติการบันทึก และ การตรวจรับรอง (QA / Supervisor)</h2>
+          <p class="muted">ตรวจสอบรูปภาพก่อน-หลัง อ่านผล Checklist และลงชื่อรับรองผลการทำความสะอาดย้อนหลังได้</p>
+        </div>
+        <div class="page-head-actions">
+          <button type="button" class="btn btn-outline btn-sm" id="btnExportCsvRecords">ส่งออก Excel (CSV)</button>
+        </div>
+      </div>
+
+      <div class="card filter-card">
+        <div class="sub-filters">
+          <input type="search" id="recSearchInput" placeholder="ค้นหาชื่อโซน, ผู้บันทึก, หมายเหตุ, CAR..." />
+          <select id="recZoneFilter">
+            <option value="all">ทุกโซนพื้นที่</option>
+          </select>
+          <select id="recQaFilter">
+            <option value="all">ทุกสถานะการตรวจรับรอง</option>
+            <option value="pending">รอตรวจรับรอง</option>
+            <option value="approved">ผ่านการตรวจรับรอง</option>
+            <option value="rejected">ไม่ผ่าน ต้องแก้ไข</option>
+          </select>
+          <select id="recCarFilter">
+            <option value="all">ผล Checklist ทั้งหมด</option>
+            <option value="pass">ผ่านครบทุกข้อ</option>
+            <option value="hasCar">มีหัวข้อไม่ผ่าน (CAR)</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="recordsListContainer" class="records-list"></div>
+    </section>
+
+    <!-- ==================== TAB 4: ZONE & SETTINGS MANAGEMENT ==================== -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="page-head">
+        <div>
+          <h2>จัดการโซนพื้นที่ รายชื่อพนักงาน และตั้งค่าระบบ</h2>
+          <p class="muted">เพิ่ม/ลด/แก้ไขโซนทำความสะอาดและรายชื่อได้ตลอดเวลา โดยไม่กระทบข้อมูลประวัติที่บันทึกไว้แล้ว</p>
+        </div>
+      </div>
+
+      <div class="settings-grid">
+        <!-- Google Sheets Cloud Database Connection -->
+        <div class="card full-span cloud-card" id="googleSheetCard">
+          <div class="card-header-simple">
+            <div>
+              <h3>เชื่อมต่อฐานข้อมูล Google Sheets (Cloud Database)</h3>
+              <span class="muted small">บันทึกทุกคอลัมน์จากแบบฟอร์มลง Google Sheet ของคุณแบบเรียลไทม์ พร้อมเก็บรูปก่อน-หลังและลายเซ็นลง Google Drive อัตโนมัติ</span>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" id="btnOpenGasHelp">ดูวิธีติดตั้ง Google Sheet (3 นาที)</button>
+          </div>
+
+          <div id="gasStatusBanner" class="gas-banner gas-banner-off">
+            <div>
+              <strong id="gasBannerTitle">ยังไม่ได้เชื่อมต่อ Google Sheets</strong>
+              <div class="small muted" id="gasBannerSub">ขณะนี้ระบบบันทึกข้อมูลไว้ในเครื่องนี้เท่านั้น วาง Apps Script Web App URL ด้านล่างเพื่อเริ่มเชื่อมต่อ</div>
+            </div>
+            <a id="gasSheetLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" hidden>เปิด Google Sheet ของฉัน &nearr;</a>
+          </div>
+
+          <div class="gas-connect-row">
+            <input type="text" id="gasUrlInput" placeholder="วาง Google Apps Script Web App URL ที่ลงท้ายด้วย /exec เช่น https://script.google.com/macros/s/.../exec" />
+            <button type="button" class="btn btn-primary btn-sm" id="btnConnectGas">เชื่อมต่อและซิงค์ข้อมูล</button>
+          </div>
+
+          <div class="gas-actions">
+            <button type="button" class="btn btn-outline btn-sm" id="btnPullGas" hidden>ดึงข้อมูลล่าสุดจาก Google Sheet</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnPushPendingGas" hidden>ส่งรายการค้างซิงค์ (<span id="pendingSyncCount">0</span>)</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnPushAllLocalGas" hidden>อัปโหลดประวัติในเครื่องขึ้น Sheet ทั้งหมด</button>
+            <button type="button" class="btn btn-danger-outline btn-sm" id="btnDisconnectGas" hidden>ยกเลิกการเชื่อมต่อ</button>
+          </div>
+        </div>
+
+        <!-- Zone Management -->
+        <div class="card full-span">
+          <div class="card-header-simple">
+            <div>
+              <h3>จัดการโซนทำความสะอาด (Cleaning Zones)</h3>
+              <span class="muted small">กำหนดรหัสโซน ชื่อพื้นที่ ระดับความเสี่ยงตาม FSSC 22000 และจุดย่อยภายในโซน</span>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-sm" id="btnResetDefaultZones">รีเซ็ตโซนมาตรฐาน (Z01–Z19)</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnOpenAddZone">+ เพิ่มโซนใหม่</button>
+            </div>
+          </div>
+          <div id="zoneManagementList" class="manage-list"></div>
+        </div>
+
+        <!-- Staff Management -->
+        <div class="card">
+          <div class="card-header-simple">
+            <div>
+              <h3>รายชื่อพนักงานและผู้ตรวจรับรอง (QA)</h3>
+              <span class="muted small">เพิ่ม/ลบรายชื่อเพื่อให้เลือกในแบบฟอร์มได้ง่ายๆ</span>
+            </div>
+          </div>
+          <form id="addStaffForm" class="inline-form">
+            <input type="text" id="newStaffName" placeholder="ชื่อ-นามสกุล (เช่น นายสมชาย ใจดี)" required />
+            <input type="text" id="newStaffCode" placeholder="รหัส/แผนก (เช่น PD-01)" />
+            <select id="newStaffRole">
+              <option value="operator">ผู้บันทึก (Operator)</option>
+              <option value="qa">ผู้ตรวจรับรอง (หัวหน้างาน)</option>
+              <option value="both">ทั้งผู้บันทึกและผู้ตรวจรับรอง</option>
+            </select>
+            <button type="submit" class="btn btn-primary btn-sm">เพิ่มรายชื่อ</button>
+          </form>
+          <div id="staffManagementList" class="staff-list"></div>
+        </div>
+
+        <!-- Plant & Document Settings + Backup -->
+        <div class="card">
+          <div class="card-header-simple">
+            <div>
+              <h3>ข้อมูลโรงงาน รหัสเอกสาร และสำรองข้อมูล</h3>
+              <span class="muted small">แสดงบนหัวเอกสารรายงาน PDF สำหรับงาน Audit</span>
+            </div>
+          </div>
+
+          <form id="plantSettingsForm" class="settings-form">
+            <div class="form-group">
+              <label for="settingPlantName">ชื่อโรงงาน / อาคารผลิต</label>
+              <input type="text" id="settingPlantName" placeholder="เช่น อาคารผลิต 1 — บริษัท ตัวอย่างอาหาร จำกัด" />
+            </div>
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="settingDocCode">รหัสเอกสาร (Document No.)</label>
+                <input type="text" id="settingDocCode" placeholder="FM-QA-CLN-001" />
+              </div>
+              <div class="form-group">
+                <label for="settingDocRev">ครั้งที่แก้ไข (Rev.)</label>
+                <input type="text" id="settingDocRev" placeholder="Rev.01" />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">บันทึกข้อมูลเอกสาร</button>
+          </form>
+
+          <hr class="divider" />
+
+          <div class="backup-section">
+            <h4>สำรองและจัดการข้อมูลในเครื่อง</h4>
+            <p class="muted small">ข้อมูลและรูปภาพทั้งหมดถูกจัดเก็บไว้ในเบราว์เซอร์เครื่องนี้อย่างปลอดภัย (IndexedDB) แนะนำให้สำรองไฟล์ JSON ประจำเดือน</p>
+            <div class="backup-actions">
+              <button type="button" class="btn btn-outline btn-sm" id="btnBackupJson">สำรองข้อมูลทั้งหมด (JSON)</button>
+              <label class="btn btn-outline btn-sm upload-btn">
+                <span>นำเข้าไฟล์สำรอง (Restore)</span>
+                <input type="file" accept=".json" id="restoreJsonInput" hidden />
+              </label>
+              <button type="button" class="btn btn-outline btn-sm" id="btnLoadDemoData">โหลดข้อมูลตัวอย่าง</button>
+              <button type="button" class="btn btn-danger-outline btn-sm" id="btnClearAllRecords">ล้างประวัติบันทึกทั้งหมด</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Add / Edit Zone Modal -->
+  <div id="zoneModal" class="modal-backdrop no-print" hidden>
+    <div class="modal modal-md" role="dialog" aria-modal="true" aria-labelledby="zoneModalTitle">
+      <div class="modal-header">
+        <h3 id="zoneModalTitle">เพิ่มโซนทำความสะอาดใหม่</h3>
+        <button type="button" class="modal-close" data-close-modal="zoneModal">&times;</button>
+      </div>
+      <form id="zoneForm" class="modal-body">
+        <input type="hidden" id="zoneEditId" />
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="zoneCodeInput">รหัสโซน <span class="req">*</span></label>
+            <input type="text" id="zoneCodeInput" placeholder="เช่น Z09" required />
+          </div>
+          <div class="form-group">
+            <label for="zoneRiskInput">ระดับความเสี่ยง (FSSC 22000)</label>
+            <select id="zoneRiskInput">
+              <option value="high">High Care (โซนเสี่ยงสูง/สัมผัสอาหารเปิด)</option>
+              <option value="medium">Medium Care (โซนเสี่ยงปานกลาง)</option>
+              <option value="basic">Basic Hygiene (โซนสุขลักษณะพื้นฐาน)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="zoneNameInput">ชื่อโซน / พื้นที่ทำความสะอาด <span class="req">*</span></label>
+          <input type="text" id="zoneNameInput" placeholder="เช่น ห้องชั่งส่วนผสมและเครื่องปรุง (Weighing Room)" required />
+        </div>
+        <div class="form-group">
+          <label for="zoneFreqInput">ความถี่ทำความสะอาดมาตรฐาน</label>
+          <input type="text" id="zoneFreqInput" placeholder="เช่น ทุกกะ / ประจำวันหลังจบผลิต" />
+        </div>
+        <div class="form-group">
+          <label for="zoneSubAreasInput">จุดทำความสะอาดย่อย (คั่นด้วยเครื่องหมายจุลภาค ,)</label>
+          <textarea id="zoneSubAreasInput" rows="2" placeholder="เช่น โต๊ะสแตนเลส, เครื่องชั่ง, พื้นและรางระบายน้ำ, ผนังและประตู, ถังขยะ"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="zoneColorToolInput">สีอุปกรณ์ทำความสะอาดประจำโซน (Color Coding)</label>
+          <input type="text" id="zoneColorToolInput" placeholder="เช่น สีขาว (ผิวสัมผัสอาหาร) / สีน้ำเงิน (พื้นทั่วไป)" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="zoneModal">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary">บันทึกโซน</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Record Detail & QA Verification Modal -->
+  <div id="detailModal" class="modal-backdrop no-print" hidden>
+    <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+      <div class="modal-header">
+        <h3 id="detailModalTitle">รายละเอียดบันทึกการทำความสะอาด</h3>
+        <button type="button" class="modal-close" data-close-modal="detailModal">&times;</button>
+      </div>
+      <div id="detailModalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- GHP / FSSC 22000 Quick Reference Guide Modal -->
+  <div id="guideModal" class="modal-backdrop no-print" hidden>
+    <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="guideModalTitle">
+      <div class="modal-header">
+        <h3 id="guideModalTitle">คู่มืออ้างอิงมาตรฐานการทำความสะอาด (GHP &amp; FSSC 22000)</h3>
+        <button type="button" class="modal-close" data-close-modal="guideModal">&times;</button>
+      </div>
+      <div id="guideModalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Google Sheets Setup Guide Modal -->
+  <div id="gasHelpModal" class="modal-backdrop no-print" hidden>
+    <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="gasHelpTitle">
+      <div class="modal-header">
+        <h3 id="gasHelpTitle">วิธีเชื่อมต่อฐานข้อมูล Google Sheets (3 นาที)</h3>
+        <button type="button" class="modal-close" data-close-modal="gasHelpModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="guide-card">
+          <h4>ขั้นตอนการตั้งค่า Google Sheet ของคุณ</h4>
+          <ol>
+            <li>เปิด <strong>Google Sheets</strong> แล้วสร้างไฟล์ใหม่ (เช่น ตั้งชื่อว่า <code>Patrol Cleaning Database</code>)</li>
+            <li>ไปที่เมนูด้านบน <strong>ส่วนขยาย (Extensions) &rarr; Apps Script</strong></li>
+            <li>ลบโค้ดเดิมออกทั้งหมด แล้วคัดลอกโค้ดทั้งหมดจากไฟล์ <code>google-apps-script/Code.gs</code> ในโฟลเดอร์โปรแกรมมาวาง แล้วกดบันทึก (<code>Ctrl+S</code>)</li>
+            <li>ที่แถบด้านบนของ Apps Script เลือกฟังก์ชัน <code>setupDatabase</code> แล้วกด <strong>เรียกใช้ (Run)</strong> 1 ครั้ง (กด <em>ตรวจสอบสิทธิ์ &rarr; ขั้นสูง &rarr; ไปที่โครงการ &rarr; อนุญาต</em>) ระบบจะสร้าง 4 ชีต (<code>Records</code>, <code>Zones</code>, <code>Staff</code>, <code>Settings</code>) พร้อมหัวคอลัมน์ทั้งหมด และสร้างโฟลเดอร์เก็บรูปใน Google Drive อัตโนมัติ</li>
+            <li>กดปุ่ม <strong>ทำให้ใช้งานได้ (Deploy) &rarr; การทำให้ใช้งานได้รายการใหม่ (New deployment)</strong>
+              <ul>
+                <li>เลือกประเภท: <strong>เว็บแอป (Web app)</strong></li>
+                <li>ดำเนินการในฐานะ: <strong>ฉัน (Me)</strong></li>
+                <li>ผู้ที่มีสิทธิ์เข้าถึง: <strong>ทุกคน (Anyone)</strong></li>
+              </ul>
+            </li>
+            <li>คัดลอก <strong>Web app URL</strong> (ลงท้ายด้วย <code>/exec</code>) มาวางในช่องเชื่อมต่อของหน้านี้ แล้วกด <strong>"เชื่อมต่อและซิงค์ข้อมูล"</strong></li>
+          </ol>
+        </div>
+        <div class="guide-card">
+          <h4>โครงสร้างคอลัมน์ในชีต <code>Records</code> (ตรงตามข้อมูลที่กรอกใน Web App ครบทุกช่อง)</h4>
+          <p class="small">
+            <code>Record_ID</code>, <code>วันที่ทำความสะอาด</code>, <code>เวลาเริ่ม</code>, <code>เวลาเสร็จ</code>, <code>กะการทำงาน</code>, <code>ผู้บันทึก</code>, <code>รหัสโซน</code>, <code>โซนทำความสะอาด</code>, <code>ระดับความเสี่ยง</code>, <code>จุดทำความสะอาดย่อย</code>, <code>ประเภทการทำความสะอาด</code>, <code>จำนวนรูปก่อน/หลัง</code>, <code>ลิงก์รูปก่อน/หลัง (Google Drive)</code>, <code>A1–D3 (แยกครบ 12 คอลัมน์)</code>, <code>จำนวนข้อผ่าน/ไม่ผ่าน/NA</code>, <code>ความสอดคล้อง_%</code>, <code>CAR (จุดบกพร่อง/การแก้ไข/ผู้รับผิดชอบ/สถานะ)</code>, <code>หมายเหตุ</code>, <code>ลายเซ็นผู้บันทึก</code>, <code>สถานะการตรวจรับรอง</code>, <code>ผู้ตรวจรับรอง (หัวหน้างาน)</code>, <code>ความเห็นและลายเซ็นหัวหน้างาน</code>, <code>วันเวลาบันทึกและตรวจรับรอง</code>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Photo Lightbox -->
+  <div id="lightboxModal" class="modal-backdrop lightbox-backdrop no-print" hidden>
+    <button type="button" class="lightbox-close" data-close-modal="lightboxModal" aria-label="ปิด">&times;</button>
+    <img id="lightboxImg" src="" alt="ภาพขยาย" />
+    <div id="lightboxCaption" class="lightbox-caption"></div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastContainer" class="toast-container no-print" aria-live="polite"></div>
+
+  <!-- Dedicated Print / PDF Formal Report Area -->
+  <section id="printReportArea" class="print-only"></section>
+
+  <!-- Scripts (Classic order for 100% file:// offline compatibility) -->
+  <script src="js/standards.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
